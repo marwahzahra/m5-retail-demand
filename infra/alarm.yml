@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Account-wide estimated charge alarm in us-east-1
+Parameters:
+  AlertEmail:
+    Type: String
+    NoEcho: true
+  ThresholdUSD:
+    Type: Number
+    MinValue: 0.01
+Resources:
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Endpoint: !Ref AlertEmail
+          Protocol: email
+  EstimatedCharges:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Estimated account charges exceeded the selected USD threshold
+      Namespace: AWS/Billing
+      MetricName: EstimatedCharges
+      Dimensions:
+        - Name: Currency
+          Value: USD
+      Statistic: Maximum
+      Period: 21600
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: !Ref ThresholdUSD
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: missing
+      AlarmActions: [!Ref Alerts]
+Outputs:
+  Topic:
+    Value: !Ref Alerts
+  Alarm:
+    Value: !Ref EstimatedCharges

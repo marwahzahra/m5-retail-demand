@@ -1,0 +1,140 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: QuickSight dashboard backed by the audited Athena store summary
+Parameters:
+  Principal: {Type: String}
+  Workgroup: {Type: String}
+  Database: {Type: String}
+Resources:
+  Source:
+    Type: AWS::QuickSight::DataSource
+    Properties:
+      AwsAccountId: !Ref AWS::AccountId
+      DataSourceId: m5-retail-athena
+      Name: M5 retail Athena
+      Type: ATHENA
+      DataSourceParameters:
+        AthenaParameters:
+          WorkGroup: !Ref Workgroup
+      Permissions:
+        - Principal: !Ref Principal
+          Actions:
+            - quicksight:DescribeDataSource
+            - quicksight:DescribeDataSourcePermissions
+            - quicksight:PassDataSource
+  Dataset:
+    Type: AWS::QuickSight::DataSet
+    Properties:
+      AwsAccountId: !Ref AWS::AccountId
+      DataSetId: m5-retail-review
+      Name: Weekly sales gaps by store
+      ImportMode: DIRECT_QUERY
+      PhysicalTableMap:
+        summary:
+          RelationalTable:
+            DataSourceArn: !GetAtt Source.Arn
+            Catalog: AwsDataCatalog
+            Schema: !Ref Database
+            Name: store_review
+            InputColumns:
+              - {Name: store_id, Type: STRING}
+              - {Name: eligible_items, Type: INTEGER}
+              - {Name: flagged_items, Type: INTEGER}
+              - {Name: flagged_pct, Type: DECIMAL}
+      Permissions:
+        - Principal: !Ref Principal
+          Actions:
+            - quicksight:DescribeDataSet
+            - quicksight:DescribeDataSetPermissions
+            - quicksight:PassDataSet
+            - quicksight:DescribeIngestion
+            - quicksight:ListIngestions
+  Dashboard:
+    Type: AWS::QuickSight::Dashboard
+    Properties:
+      AwsAccountId: !Ref AWS::AccountId
+      DashboardId: m5-retail-demand
+      Name: Where should the inventory team check first?
+      Permissions:
+        - Principal: !Ref Principal
+          Actions:
+            - quicksight:DescribeDashboard
+            - quicksight:ListDashboardVersions
+            - quicksight:QueryDashboard
+      Definition:
+        DataSetIdentifierDeclarations:
+          - Identifier: review
+            DataSetArn: !GetAtt Dataset.Arn
+        Sheets:
+          - SheetId: sales-gaps
+            Name: Store review
+            TextBoxes:
+              - SheetTextBoxId: method
+                Content: '<h2>Which stores had the most regular sellers go silent?</h2><p>May 16–22, 2016 · A flag requires zero units this week, sales on at least 21 of the preceding 28 days and a weekly price covering all 35 days. Check shelf and inventory records to establish the cause.</p>'
+            Visuals:
+              - BarChartVisual:
+                  VisualId: flagged
+                  Title:
+                    Visibility: VISIBLE
+                    FormatText: {PlainText: 'Items flagged for review by store'}
+                  ChartConfiguration:
+                    Orientation: HORIZONTAL
+                    BarsArrangement: CLUSTERED
+                    DataLabels: {Visibility: VISIBLE}
+                    FieldWells:
+                      BarChartAggregatedFieldWells:
+                        Category:
+                          - CategoricalDimensionField:
+                              FieldId: store
+                              Column: {DataSetIdentifier: review, ColumnName: store_id}
+                        Values:
+                          - NumericalMeasureField:
+                              FieldId: flagged-count
+                              Column: {DataSetIdentifier: review, ColumnName: flagged_items}
+                              AggregationFunction: {SimpleNumericalAggregation: SUM}
+                    SortConfiguration:
+                      CategorySort:
+                        - FieldSort: {FieldId: flagged-count, Direction: DESC}
+              - TableVisual:
+                  VisualId: detail
+                  Title:
+                    Visibility: VISIBLE
+                    FormatText: {PlainText: 'Flagged items as a share of regular sellers'}
+                  ChartConfiguration:
+                    FieldWells:
+                      TableAggregatedFieldWells:
+                        GroupBy:
+                          - CategoricalDimensionField:
+                              FieldId: store-detail
+                              Column: {DataSetIdentifier: review, ColumnName: store_id}
+                        Values:
+                          - NumericalMeasureField:
+                              FieldId: eligible
+                              Column: {DataSetIdentifier: review, ColumnName: eligible_items}
+                              AggregationFunction: {SimpleNumericalAggregation: SUM}
+                          - NumericalMeasureField:
+                              FieldId: count-detail
+                              Column: {DataSetIdentifier: review, ColumnName: flagged_items}
+                              AggregationFunction: {SimpleNumericalAggregation: SUM}
+                          - NumericalMeasureField:
+                              FieldId: pct
+                              Column: {DataSetIdentifier: review, ColumnName: flagged_pct}
+                              AggregationFunction: {SimpleNumericalAggregation: MAX}
+                    FieldOptions:
+                      SelectedFieldOptions:
+                        - {FieldId: store-detail, CustomLabel: Store}
+                        - {FieldId: eligible, CustomLabel: Regular sellers}
+                        - {FieldId: count-detail, CustomLabel: Flagged}
+                        - {FieldId: pct, CustomLabel: Flagged (%)}
+                    SortConfiguration:
+                      RowSort:
+                        - FieldSort: {FieldId: count-detail, Direction: DESC}
+            Layouts:
+              - Configuration:
+                  GridLayout:
+                    Elements:
+                      - {ElementId: method, ElementType: TEXT_BOX, RowIndex: 0, ColumnIndex: 0, ColumnSpan: 36, RowSpan: 4}
+                      - {ElementId: flagged, ElementType: VISUAL, RowIndex: 4, ColumnIndex: 0, ColumnSpan: 18, RowSpan: 13}
+                      - {ElementId: detail, ElementType: VISUAL, RowIndex: 4, ColumnIndex: 18, ColumnSpan: 18, RowSpan: 13}
+Outputs:
+  DashboardUrl:
+    Value: !Sub 'https://${AWS::Region}.quicksight.aws.amazon.com/sn/dashboards/m5-retail-demand'
