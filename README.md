@@ -8,6 +8,14 @@ Start with **FOODS_1_185 at WI_2**. It sold 58 units on 23 of the preceding 28 d
 
 [Store ranking](results/store_review.csv) · [11 items to investigate](results/flagged_items.csv) · [Data audit](results/audit.json)
 
+## Verified AWS run
+
+On December 5, 2026, the Python pipeline loaded three M5 source files into Amazon S3 and wrote ten Parquet files. Amazon Athena queried the daily sales table in the AWS Glue Data Catalog and returned **59,181,090 observations and 66,927,173 units sold**. The store-ranking query scanned 1,450,155 bytes. All ten store counts and percentages matched an independent calculation from the original CSV files.
+
+[Store ranking exported from Athena](results/store_review.csv) · [Query used for the ranking](sql/store_review.sql)
+
+The QuickSight dashboard is supplied as a [CloudFormation template](infra/dashboard.yml). Live dashboard deployment was deferred.
+
 ## How a store earns a flag
 
 The unit of analysis is one item at one store. The baseline runs from April 18 to May 15, 2016, inclusive. An item qualifies if it sold on at least 21 of those 28 days and had a recorded weekly price covering every day of the baseline and review week. This rule focuses the comparison on regular sellers and excludes items missing a weekly listing. A weekly price does not establish daily availability.
