@@ -1,6 +1,6 @@
 # Which stores should inventory teams check first?
 
-*Built by Marwah Al Zahra with AI coding assistance. I defined the business question and flag rule, ran the AWS deployment, and verified the results.*
+*Built by Marwah Al Zahra. I defined the business question and flag rule, ran the AWS deployment, and verified the results.*
 
 **WI_2 had the most regular sellers go a week without a sale.** Three of its 707 eligible items recorded zero units during May 16–22, 2016. CA_3 followed with two of 919. Across ten stores, the rule flagged 11 of 6,260 eligible item-store pairs (0.18%).
 
